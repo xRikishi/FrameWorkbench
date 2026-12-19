@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111318">
+  <meta name="application-name" content="FrameWorkbench">
+  <meta name="description" content="A local-first video player and frame extraction workspace.">
+  <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon-180.png') }}">
+  <title>FrameWorkbench</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><img class="brand-icon" src="{{ url_for('static', filename='favicon-32.png') }}" alt=""><span>FrameWorkbench</span></div>
+      <div class="header-actions">
+        <button class="button button-secondary" id="recentBtn" type="button">History</button>
+        <button class="button button-primary" id="openBtn" type="button">Open File</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="player-section">
+        <div class="file-heading">
+          <div class="file-title-wrap">
+            <div class="eyebrow">CURRENT FILE</div>
+            <h1 id="fileTitle">No file selected</h1>
+            <div class="file-meta" id="fileMeta">Open a video from your device</div>
+          </div>
+          <div class="status-pill" id="indexStatus">Index not built</div>
+        </div>
+
+        <div class="stage" id="stage">
+          <video id="video" playsinline preload="auto"></video>
+          <img id="frameImage" alt="Current video frame" hidden>
+          <div class="empty-stage" id="emptyStage">
+            <div class="empty-icon">▶</div>
+            <div>Select a video file</div>
+            <small>Local playback · no internet connection required</small>
+          </div>
+          <div class="stage-loader" id="stageLoader" hidden>Loading…</div>
+        </div>
+
+        <div class="timeline-row">
+          <span class="time-label" id="currentTime">00:00</span>
+          <input id="timeline" class="timeline" type="range" min="0" max="1000" value="0" step="1" aria-label="Video position">
+          <span class="time-label" id="duration">00:00</span>
+        </div>
+        <div class="timeline-legend"><span class="timeline-legend-mark"></span> Highlighted analysis ranges</div>
+
+        <div class="control-panel">
+          <div class="transport-row">
+            <div class="transport-group">
+              <button class="icon-button" id="back30" title="Seek backward 30 seconds">−30</button>
+              <button class="icon-button" id="back15" title="Seek backward 15 seconds">−15</button>
+              <button class="icon-button" id="back10" title="Seek backward 10 seconds">−10</button>
+              <button class="icon-button" id="back5" title="Seek backward 5 seconds">−5</button>
+            </div>
+            <button class="play-button" id="playBtn" aria-label="Play">▶</button>
+            <div class="transport-group">
+              <button class="icon-button" id="forward5" title="Seek forward 5 seconds">+5</button>
+              <button class="icon-button" id="forward10" title="Seek forward 10 seconds">+10</button>
+              <button class="icon-button" id="forward15" title="Seek forward 15 seconds">+15</button>
+              <button class="icon-button" id="forward30" title="Seek forward 30 seconds">+30</button>
+            </div>
+          </div>
+
+          <div class="settings-row">
+            <label class="setting-control">
+              <span>Playback speed</span>
+              <select id="speedSelect" aria-label="Playback speed">
+                <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+                <option value="0.75">0.75×</option><option value="1" selected>1.0×</option>
+                <option value="1.25">1.25×</option><option value="1.5">1.5×</option>
+                <option value="2">2.0×</option><option value="2.5">2.5×</option>
+                <option value="3">3.0×</option><option value="4">4.0×</option>
+                <option value="custom">Custom</option>
+              </select>
+            </label>
+            <label class="setting-control custom-speed">
+              <span>Custom speed</span>
+              <input id="customSpeed" type="number" min="0.05" max="16" step="0.05" value="1.00" inputmode="decimal">
+            </label>
+            <label class="setting-control volume-control" id="volumeWrap">
+              <span>Volume</span>
+              <input id="volume" type="range" min="0" max="1" step="0.05" value="1">
+            </label>
+            <div class="setting-control frame-counter-wrap">
+              <span>Frame position</span>
+              <strong id="frameCounter">—</strong>
+            </div>
+            <button class="button button-secondary fullscreen-btn" id="fullscreenBtn" type="button">Fullscreen</button>
+          </div>
+
+          <div class="frame-row">
+            <span class="frame-label">Frame stepping</span>
+            <button class="icon-button" id="frameBack" title="Step backward by the selected number of frames">− Frame</button>
+            <select id="frameStep" aria-label="Frame step size">
+              <option value="1">1 frame</option><option value="5">5 frames</option>
+              <option value="10">10 frames</option><option value="20">20 frames</option>
+              <option value="30">30 frames</option><option value="60">60 frames</option>
+            </select>
+            <button class="icon-button" id="frameForward" title="Step forward by the selected number of frames">+ Frame</button>
+            <label class="setting-control save-format">
+              <span>Image format</span>
+              <select id="imageFormat" aria-label="Saved image format">
+                <option value="png" selected>PNG · lossless</option>
+                <option value="tiff">TIFF · uncompressed</option>
+              </select>
+            </label>
+            <button class="button button-primary save-button" id="saveFrameBtn" type="button">Save Frame</button>
+          </div>
+        </div>
+
+        <div class="analysis-panel">
+          <div class="analysis-heading">
+            <div>
+              <div class="eyebrow">AUTOMATIC ANALYSIS</div>
+              <strong>Keyframe Detection</strong>
+            </div>
+            <span class="subtle-note">No object recognition</span>
+          </div>
+          <div class="analysis-controls">
+            <label class="setting-control analysis-mode">
+              <span>Analysis mode</span>
+              <select id="analysisMode">
+                <option value="quick">Fast</option>
+                <option value="balanced" selected>Balanced</option>
+                <option value="full">Full · every frame</option>
+              </select>
+            </label>
+            <label class="setting-control analysis-mode">
+              <span>Selection goal</span>
+              <select id="analysisGoal">
+                <option value="balanced" selected>Key scenes</option>
+                <option value="motion">Motion / pose sequence</option>
+                <option value="diverse">Maximum visual diversity</option>
+              </select>
+            </label>
+            <button class="button button-primary" id="analyzeBtn" type="button">Find Frames</button>
+            <button class="button button-danger" id="cancelAnalysisBtn" type="button" hidden>Cancel</button>
+          </div>
+          <div class="analysis-settings-grid">
+            <label class="setting-control">
+              <span>Sampling interval</span>
+              <select id="sampleInterval">
+                <option value="auto" selected>Auto</option><option value="0.25">0.25 sec</option>
+                <option value="0.5">0.5 sec</option><option value="1">1 sec</option>
+                <option value="2">2 sec</option><option value="5">5 sec</option><option value="10">10 sec</option>
+              </select>
+            </label>
+            <label class="setting-control sensitivity-control">
+              <span>Sensitivity <strong id="sensitivityValue">6/10</strong></span>
+              <input id="analysisSensitivity" type="range" min="1" max="10" value="6" step="1">
+            </label>
+            <label class="setting-control" id="framesPerEventWrap">
+              <span>Frames per motion event</span>
+              <select id="framesPerEvent"><option value="3">3 frames</option><option value="5" selected>5 frames</option><option value="7">7 frames</option></select>
+            </label>
+            <label class="check-setting"><input id="autoSaveAnalysis" type="checkbox" checked><span>Save results automatically</span></label>
+          </div>
+          <div class="range-section">
+            <div class="range-heading"><span>Video ranges to analyze</span><button class="text-button" id="addRangeBtn" type="button">+ Add Range</button></div>
+            <div id="analysisRanges" class="analysis-ranges"></div>
+            <div class="analysis-note">Add one or more time ranges. Enter time as HH:MM:SS or MM:SS. The entire video is selected by default.</div>
+          </div>
+          <div class="task-area" id="analysisTask" hidden>
+            <div class="task-message" id="analysisMessage">Preparing…</div>
+            <div class="progress-track"><div class="progress-bar" id="analysisProgress"></div></div>
+          </div>
+          <div class="analysis-note" id="analysisNote">For turns and other motion, choose “Motion / pose sequence” to keep several frames throughout each detected movement. “Maximum visual diversity” removes more visually similar frames.</div>
+          <div class="results-actions" id="resultsActions" hidden><button class="button button-secondary" id="saveSelectedResults" type="button">Save Selected</button><button class="button button-primary" id="saveAllResults" type="button">Save All</button></div>
+          <div class="results-grid" id="resultsGrid"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer"><span id="healthStatus">Local mode</span><span id="outputFolder"></span></footer>
+  </div>
+
+  <div class="modal-backdrop" id="browserModal" hidden>
+    <section class="modal browser-modal" role="dialog" aria-modal="true" aria-labelledby="browserTitle">
+      <div class="modal-header">
+        <div><div class="eyebrow">FILE BROWSER</div><h2 id="browserTitle">Open Video</h2></div>
+        <button class="close-button" id="closeBrowser" aria-label="Close">×</button>
+      </div>
+      <div class="browser-toolbar">
+        <button class="button button-secondary" id="browserBack" type="button" disabled>Back</button>
+        <div class="current-folder" id="currentFolder">Select a folder</div>
+      </div>
+      <div class="root-list" id="rootList"></div>
+      <div class="browser-list" id="browserList"></div>
+      <div class="add-root-row">
+        <input id="newRootPath" type="text" placeholder="Path to an additional folder, e.g. /storage/emulated/0/Movies">
+        <button class="button button-secondary" id="addRootBtn" type="button">Add</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="recentModal" hidden>
+    <section class="modal recent-modal" role="dialog" aria-modal="true" aria-labelledby="recentTitle">
+      <div class="modal-header">
+        <div><div class="eyebrow">LAST 500 FILES</div><h2 id="recentTitle">History</h2></div>
+        <div class="modal-actions"><button class="text-button" id="clearRecentBtn" type="button">Clear</button><button class="close-button" id="closeRecent" aria-label="Close">×</button></div>
+      </div>
+      <div class="recent-list" id="recentList"></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="{{ url_for('static', filename='player.js') }}"></script>
+</body>
+</html>
